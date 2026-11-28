@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using OrderService.Domain.Entities;
+using Shared.Messaging.Entities;
 
 namespace OrderService.Infrastructure.Data;
 
@@ -7,6 +8,7 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
 {
     public DbSet<Order> Orders => Set<Order>(); 
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -29,6 +31,25 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
             entity.HasKey(i => i.Id);
             entity.Property(i => i.UnitPrice)
                 .HasPrecision(18, 2);
+        });
+
+        modelBuilder.Entity<OutboxMessage>(entity =>
+        {
+            entity.HasKey(m => m.Id);
+
+            entity.Property(m => m.Type)
+                .IsRequired();
+
+            entity.Property(m => m.Payload)
+                .IsRequired();
+
+            entity.Property(m => m.CreatedAt)
+                .IsRequired();
+
+            entity.Property(m => m.PublishedAt)
+                .IsRequired(false);
+
+            entity.HasIndex(m => m.PublishedAt);
         });
     }
 }

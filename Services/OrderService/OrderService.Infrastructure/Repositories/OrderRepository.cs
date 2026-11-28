@@ -20,7 +20,7 @@ public class OrderRepository(OrderDbContext context, ILogger<OrderRepository> lo
         try
         {
             await _context.Orders.AddAsync(order);
-            // await _context.OutbooxMessages.AddAsync(outboxMessage);
+            await _context.OutboxMessages.AddAsync(outboxMessage);
             await _context.SaveChangesAsync();
 
             await transaction.CommitAsync();
