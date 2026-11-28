@@ -1,10 +1,10 @@
 # Distributed Order Processing System
 
-A distributed order processing system built to explore microservices architecture, 
-event-driven communication, and asynchronous messaging using RabbitMQ.
+A distributed order processing system built with .NET, RabbitMQ, and PostgreSQL. The system uses an event-driven microservices architecture to process orders asynchronously across independent services.
 
-The goal of this project is to learn how independent services communicate through 
-a message broker and handle distributed workflows.
+The project explores distributed systems concepts including asynchronous messaging, transactional consistency, idempotent message processing, and fault tolerance.
+
+Each service maintains its own database and communicates with other services through events published to RabbitMQ.
 
 ## Tech Stack
 - .NET
