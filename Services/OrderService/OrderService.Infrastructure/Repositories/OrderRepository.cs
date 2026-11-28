@@ -1,19 +1,52 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using OrderService.Application.Interfaces;
 using OrderService.Domain.Entities;
 using OrderService.Domain.Enums;
 using OrderService.Infrastructure.Data;
+using Shared.Messaging.Entities;
 
 namespace OrderService.Infrastructure.Repositories;
 
-public class OrderRepository(OrderDbContext context) : IOrderRepository
+public class OrderRepository(OrderDbContext context, ILogger<OrderRepository> logger) : IOrderRepository
 {
     private readonly OrderDbContext _context = context;
+    private readonly ILogger<OrderRepository> _logger = logger;
 
-    public async Task AddAsync(Order order)
+    public async Task AddWithOutboxMessageAsync(Order order, OutboxMessage outboxMessage)
     {
-        await _context.Orders.AddAsync(order);
-        await _context.SaveChangesAsync();
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        try
+        {
+            await _context.Orders.AddAsync(order);
+            // await _context.OutbooxMessages.AddAsync(outboxMessage);
+            await _context.SaveChangesAsync();
+
+            await transaction.CommitAsync();
+        } 
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed to persist order {OrderId} and outbox message {OutboxMessageId}.",
+                order.Id,
+                outboxMessage.Id); 
+
+            try
+            {
+                await transaction.RollbackAsync();
+            }
+            catch (Exception rollbackEx)
+            {
+                _logger.LogError(
+                    rollbackEx,
+                    "Failed to rollback transaction for order {OrderId}.",
+                    order.Id);
+            }
+
+            throw;
+        } 
     }
 
     public async Task<Order?> GetByIdAsync(Guid orderId)

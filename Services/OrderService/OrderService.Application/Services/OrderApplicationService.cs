@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using OrderService.Application.DTOs.Requests;
 using OrderService.Application.DTOs.Responses;
@@ -6,6 +7,7 @@ using OrderService.Domain.Entities;
 using OrderService.Domain.Enums;
 using Shared.Contracts.Events;
 using Shared.Messaging.Constants;
+using Shared.Messaging.Entities;
 using Shared.Messaging.Interfaces;
 
 namespace OrderService.Application.Services;
@@ -22,12 +24,12 @@ public class OrderApplicationService(ILogger<OrderApplicationService> logger, IO
 
         var orderItems = request.OrderItems.Select(i => new OrderItem
         {
-                Id = Guid.NewGuid(),
-                OrderId = orderId,
-                ProductId = i.ProductId,
-                ProductName = i.ProductName,
-                UnitPrice = i.UnitPrice,
-                Quantity = i.Quantity
+            Id = Guid.NewGuid(),
+            OrderId = orderId,
+            ProductId = i.ProductId,
+            ProductName = i.ProductName,
+            UnitPrice = i.UnitPrice,
+            Quantity = i.Quantity
         }).ToList();
 
         var order = new Order
@@ -40,13 +42,9 @@ public class OrderApplicationService(ILogger<OrderApplicationService> logger, IO
             CreatedAt = DateTime.UtcNow
         };
 
-        // save order to db
-        await _orderRepository.AddAsync(order);
-
-        // create event message
-        var message = new OrderCreatedEvent
+        // create event
+        var orderCreatedEvent = new OrderCreatedEvent
         {
-            MessageId = Guid.NewGuid(),
             OrderId = order.Id,
             UserId = order.UserId,
             Items = order.OrderItems.Select(i => new OrderItemEvent
@@ -56,8 +54,18 @@ public class OrderApplicationService(ILogger<OrderApplicationService> logger, IO
             }).ToList()
         };
 
-        // publish event 
-        await _eventPublisher.PublishAsync(RabbitMqConstants.OrderExchange, RabbitMqConstants.OrderCreatedRoutingKey, message);
+        // create outbox message
+        var outboxMessage = new OutboxMessage
+        {
+            Id = Guid.NewGuid(),
+            Type = nameof(OrderCreatedEvent),
+            Payload = JsonSerializer.Serialize(orderCreatedEvent),
+            CreatedAt = DateTime.UtcNow,
+            PublishedAt = null
+        };
+
+        // save order and outbox message to db
+        await _orderRepository.AddWithOutboxMessageAsync(order, outboxMessage);
 
         return new CreateOrderResponse
         {
