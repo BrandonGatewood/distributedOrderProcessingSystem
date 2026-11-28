@@ -8,7 +8,7 @@ public class InventoryService(IInventoryRepository inventoryRepository) : IInven
 {
     private readonly IInventoryRepository _inventoryRepository = inventoryRepository;
     
-   public async Task<bool> ProcessInventoryAsync(OrderCreatedEvent order, CancellationToken cancellationToken)
+   public async Task<InventoryProcessingResult> ProcessInventoryAsync(OrderCreatedEvent order, CancellationToken cancellationToken)
     {
         var items = order.Items
             .Select(x => new InventoryItem
@@ -19,6 +19,6 @@ public class InventoryService(IInventoryRepository inventoryRepository) : IInven
             })
             .ToList();
 
-        return await _inventoryRepository.TryReserveOrderAsync(items, cancellationToken);
+        return await _inventoryRepository.TryReserveOrderAsync(order.MessageId, items, cancellationToken);
     } 
 }

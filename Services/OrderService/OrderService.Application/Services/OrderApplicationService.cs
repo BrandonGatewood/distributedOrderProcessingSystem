@@ -46,6 +46,7 @@ public class OrderApplicationService(ILogger<OrderApplicationService> logger, IO
         // create event message
         var message = new OrderCreatedEvent
         {
+            MessageId = Guid.NewGuid(),
             OrderId = order.Id,
             UserId = order.UserId,
             Items = order.OrderItems.Select(i => new OrderItemEvent

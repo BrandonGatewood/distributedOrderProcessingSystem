@@ -1,8 +1,9 @@
+using Inventory.Domain.Entities;
 using Shared.Contracts.Events;
 
 namespace Inventory.Application.Interfaces;
 
 public interface IInventoryService
 {
-    Task<bool> ProcessInventoryAsync(OrderCreatedEvent order, CancellationToken cancellationToken);
+    Task<InventoryProcessingResult> ProcessInventoryAsync(OrderCreatedEvent order, CancellationToken cancellationToken);
 }

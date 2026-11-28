@@ -4,5 +4,5 @@ namespace Inventory.Application.Interfaces;
 
 public interface IInventoryRepository
 {
-    Task<bool> TryReserveOrderAsync(IEnumerable<InventoryItem> items, CancellationToken cancellationToken);
+    Task<InventoryProcessingResult> TryReserveOrderAsync(Guid messageId, IEnumerable<InventoryItem> items, CancellationToken cancellationToken);
 }
