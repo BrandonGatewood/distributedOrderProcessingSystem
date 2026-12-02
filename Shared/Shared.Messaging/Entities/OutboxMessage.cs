@@ -4,19 +4,19 @@ public class OutboxMessage
 {
     public required Guid Id { get; set; }
 
-    public required string Type { get; set; } = string.Empty;
+    public required string Type { get; set; }
 
-    public required string Payload { get; set; } = string.Empty;
+    public required string Payload { get; set; }
 
     public required DateTime CreatedAt { get; set; }
 
-    public required DateTime? PublishedAt { get; set; }
+    public DateTime? PublishedAt { get; set; }
     
-    public required int AttemptCount { get; set; }
+    public int AttemptCount { get; set; } = 0;
 
-    public required DateTime? NextAttemptAt { get; set; }
+    public DateTime? NextAttemptAt { get; set; }
 
-    public required string? LastError { get; set; }
+    public string? LastError { get; set; }
 
-    public required DateTime? DeadLetteredAt { get; set; }
+    public DateTime? DeadLetteredAt { get; set; }
 }
