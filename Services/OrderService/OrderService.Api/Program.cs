@@ -4,10 +4,13 @@ using OrderService.Api.Workers;
 using OrderService.Application.Interfaces;
 using OrderService.Application.Services;
 using OrderService.Infrastructure.Data;
+using OrderService.Infrastructure.Messaging;
 using OrderService.Infrastructure.Repositories;
+using Shared.Messaging.BackgroundServices;
 using Shared.Messaging.Configuration;
 using Shared.Messaging.Interfaces;
 using Shared.Messaging.RabbitMq;
+using Shared.Messaging.Services;
 
 
 Env.Load("../../../.env");
@@ -24,6 +27,10 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IOrderApplicationService, OrderApplicationService>();
+builder.Services.AddScoped<IOutboxRepository, OutboxRepository>();
+builder.Services.AddScoped<IOutboxService, OutboxService>();
+builder.Services.AddScoped<IEventDispatcher, OrderEventDispatcher>();
+builder.Services.AddHostedService<OutboxBackgroundWorker>();
 builder.Services.AddScoped<IEventPublisher, EventPublisher>();
 builder.Services.AddScoped<IEventConsumer, EventConsumer>();
 builder.Services.AddSingleton<IRabbitMqConnection, RabbitMqConnection>();

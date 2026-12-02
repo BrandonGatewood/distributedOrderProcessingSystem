@@ -11,4 +11,12 @@ public class OutboxMessage
     public required DateTime CreatedAt { get; set; }
 
     public required DateTime? PublishedAt { get; set; }
+    
+    public required int AttemptCount { get; set; }
+
+    public required DateTime? NextAttemptAt { get; set; }
+
+    public required string? LastError { get; set; }
+
+    public required DateTime? DeadLetteredAt { get; set; }
 }

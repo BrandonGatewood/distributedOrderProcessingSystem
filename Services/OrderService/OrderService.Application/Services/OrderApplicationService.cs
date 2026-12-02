@@ -19,9 +19,10 @@ public class OrderApplicationService(ILogger<OrderApplicationService> logger, IO
     private readonly IEventPublisher _eventPublisher = eventPublisher;
     public async Task<CreateOrderResponse> CreateOrderAsync(CreateOrderRequest request)
     {
-        // Create a new order with the provided order items
         Guid orderId = Guid.NewGuid();
+        Guid messageId = Guid.NewGuid();
 
+        // Create a new order with the provided order items
         var orderItems = request.OrderItems.Select(i => new OrderItem
         {
             Id = Guid.NewGuid(),
@@ -45,6 +46,7 @@ public class OrderApplicationService(ILogger<OrderApplicationService> logger, IO
         // create event
         var orderCreatedEvent = new OrderCreatedEvent
         {
+            MessageId = messageId,
             OrderId = order.Id,
             UserId = order.UserId,
             Items = order.OrderItems.Select(i => new OrderItemEvent
@@ -57,11 +59,15 @@ public class OrderApplicationService(ILogger<OrderApplicationService> logger, IO
         // create outbox message
         var outboxMessage = new OutboxMessage
         {
-            Id = Guid.NewGuid(),
+            Id = messageId,
             Type = nameof(OrderCreatedEvent),
             Payload = JsonSerializer.Serialize(orderCreatedEvent),
             CreatedAt = DateTime.UtcNow,
-            PublishedAt = null
+            PublishedAt = null,
+            AttemptCount = 0,
+            NextAttemptAt = null,
+            LastError = null,
+            DeadLetteredAt = null
         };
 
         // save order and outbox message to db

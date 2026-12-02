@@ -49,7 +49,25 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
             entity.Property(m => m.PublishedAt)
                 .IsRequired(false);
 
+            entity.Property(m => m.AttemptCount)
+                .IsRequired()
+                .HasDefaultValue(0);
+
+            entity.Property(m => m.NextAttemptAt)
+                .IsRequired(false);
+
+            entity.Property(m => m.LastError)
+                .IsRequired(false);
+
+            entity.Property(m => m.DeadLetteredAt)
+                .IsRequired(false);
+
+            // Indexes for efficiently querying pending messages
             entity.HasIndex(m => m.PublishedAt);
+
+            entity.HasIndex(m => m.NextAttemptAt);
+
+            entity.HasIndex(m => m.DeadLetteredAt);
         });
     }
 }
