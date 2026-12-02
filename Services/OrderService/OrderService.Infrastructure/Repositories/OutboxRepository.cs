@@ -5,14 +5,14 @@ using Shared.Messaging.Interfaces;
 
 namespace OrderService.Infrastructure.Repositories;
 
-public class OutboxRepository(OrderDbContext context)
-    : IOutboxRepository
+public class OutboxRepository(OrderDbContext context): IOutboxRepository
 {
     private readonly OrderDbContext _context = context;
 
-    public async Task<List<OutboxMessage>> GetUnpublishedMessagesAsync(
+   public async Task<List<OutboxMessage>> GetUnpublishedMessagesAsync(
         int batchSize,
-        DateTime currentTime)
+        DateTime currentTime,
+        CancellationToken cancellationToken)
     {
         return await _context.OutboxMessages
             .AsNoTracking()
@@ -22,11 +22,14 @@ public class OutboxRepository(OrderDbContext context)
                 (m.NextAttemptAt == null ||
                  m.NextAttemptAt <= currentTime))
             .OrderBy(m => m.CreatedAt)
+            .ThenBy(m => m.Id)
             .Take(batchSize)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
-    public async Task MarkAsPublishedAsync(Guid messageId)
+    public async Task MarkAsPublishedAsync(
+        Guid messageId,
+        CancellationToken cancellationToken)
     {
         await _context.OutboxMessages
             .Where(m =>
@@ -36,14 +39,16 @@ public class OutboxRepository(OrderDbContext context)
             .ExecuteUpdateAsync(setters =>
                 setters.SetProperty(
                     m => m.PublishedAt,
-                    DateTime.UtcNow));
+                    DateTime.UtcNow),
+                cancellationToken);
     }
 
     public async Task ScheduleRetryAsync(
         Guid messageId,
         int attemptCount,
         DateTime nextAttemptAt,
-        string error)
+        string error,
+        CancellationToken cancellationToken)
     {
         await _context.OutboxMessages
             .Where(m =>
@@ -53,14 +58,16 @@ public class OutboxRepository(OrderDbContext context)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(m => m.AttemptCount, attemptCount)
                 .SetProperty(m => m.NextAttemptAt, nextAttemptAt)
-                .SetProperty(m => m.LastError, error));
+                .SetProperty(m => m.LastError, error),
+                cancellationToken);
     }
 
     public async Task MarkAsDeadLetterAsync(
         Guid messageId,
         int attemptCount,
         DateTime deadLetteredAt,
-        string error)
+        string error,
+        CancellationToken cancellationToken)
     {
         await _context.OutboxMessages
             .Where(m =>
@@ -70,6 +77,7 @@ public class OutboxRepository(OrderDbContext context)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(m => m.AttemptCount, attemptCount)
                 .SetProperty(m => m.DeadLetteredAt, deadLetteredAt)
-                .SetProperty(m => m.LastError, error));
-    }
+                .SetProperty(m => m.LastError, error),
+                cancellationToken);
+    } 
 }

@@ -6,19 +6,24 @@ public interface IOutboxRepository
 {
     Task<List<OutboxMessage>> GetUnpublishedMessagesAsync(
         int batchSize, 
-        DateTime currentTime);
+        DateTime currentTime,
+        CancellationToken cancellationToken);
 
-    Task MarkAsPublishedAsync(Guid messageId);
+    Task MarkAsPublishedAsync(
+        Guid messageId,
+        CancellationToken cancellationToken);
 
     Task ScheduleRetryAsync(
         Guid messageId,
         int attemptCount,
         DateTime nextAttemptAt,
-        string error);
+        string error,
+        CancellationToken cancellationToken);
 
     Task MarkAsDeadLetterAsync(
         Guid messageId,
         int attemptCount,
         DateTime deadLetteredAt,
-        string error);
+        string error,
+        CancellationToken cancellationToken);
 }
