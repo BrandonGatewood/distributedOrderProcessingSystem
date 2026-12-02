@@ -46,28 +46,24 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
             entity.Property(m => m.CreatedAt)
                 .IsRequired();
 
-            entity.Property(m => m.PublishedAt)
-                .IsRequired(false);
-
             entity.Property(m => m.AttemptCount)
-                .IsRequired()
                 .HasDefaultValue(0);
 
-            entity.Property(m => m.NextAttemptAt)
-                .IsRequired(false);
-
             entity.Property(m => m.LastError)
-                .IsRequired(false);
+                .HasMaxLength(2000);
 
-            entity.Property(m => m.DeadLetteredAt)
-                .IsRequired(false);
+            // Index for retrieving pending messages in creation order.
+            entity.HasIndex(m => m.CreatedAt)
+                .HasDatabaseName("IX_OutboxMessages_Pending_CreatedAt")
+                .HasFilter("\"PublishedAt\" IS NULL AND \"DeadLetteredAt\" IS NULL");
 
-            // Indexes for efficiently querying pending messages
-            entity.HasIndex(m => m.PublishedAt);
-
-            entity.HasIndex(m => m.NextAttemptAt);
-
-            entity.HasIndex(m => m.DeadLetteredAt);
+            // Future indexes:
+            // Index for retrieving pending messages by scheduled retry time. 
+            /*
+            entity.HasIndex(m => m.NextAttemptAt)
+                .HasDatabaseName("IX_OutboxMessages_Pending_NextAttemptAt")
+                .HasFilter("\"PublishedAt\" IS NULL AND \"DeadLetteredAt\" IS NULL");
+            */
         });
     }
 }
