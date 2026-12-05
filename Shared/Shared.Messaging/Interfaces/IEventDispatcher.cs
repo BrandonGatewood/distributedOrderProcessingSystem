@@ -2,5 +2,7 @@ namespace Shared.Messaging.Interfaces;
 
 public interface IEventDispatcher
 {
-    Task DispatchAsync(string type, string payload);
+    Task DispatchAsync(
+        string type,
+        string payload);
 }
