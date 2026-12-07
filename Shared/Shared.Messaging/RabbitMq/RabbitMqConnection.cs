@@ -37,11 +37,6 @@ public class RabbitMqConnection : IRabbitMqConnection, IDisposable
 
     public void Dispose()
     {
-        if(_connection.IsOpen)
-            _connection.CloseAsync().GetAwaiter().GetResult();
-
         _connection.Dispose();
-
-        GC.SuppressFinalize(this);
     }
 }
