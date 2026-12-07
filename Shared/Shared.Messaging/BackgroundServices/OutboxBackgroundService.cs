@@ -5,7 +5,7 @@ using Shared.Messaging.Interfaces;
 
 namespace Shared.Messaging.BackgroundServices;
 
-public class OutboxBackgroundWorker(
+public class OutboxBackgroundService(
     IServiceScopeFactory scopeFactory,
     ILogger<OutboxBackgroundWorker> logger)
     : BackgroundService

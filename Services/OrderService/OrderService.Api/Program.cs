@@ -30,7 +30,7 @@ builder.Services.AddScoped<IOrderApplicationService, OrderApplicationService>();
 builder.Services.AddScoped<IOutboxRepository, OutboxRepository>();
 builder.Services.AddScoped<IOutboxService, OutboxService>();
 builder.Services.AddScoped<IEventDispatcher, OrderEventDispatcher>();
-builder.Services.AddHostedService<OutboxBackgroundWorker>();
+builder.Services.AddHostedService<OutboxBackgroundService>();
 builder.Services.AddScoped<IEventPublisher, EventPublisher>();
 builder.Services.AddScoped<IEventConsumer, EventConsumer>();
 builder.Services.AddSingleton<IRabbitMqConnection, RabbitMqConnection>();
