@@ -9,11 +9,9 @@ public class OutboxService(
     ILogger<OutboxService> logger)
     : IOutboxService
 {
-    private readonly IOutboxRepository _outboxRepository =
-        outboxRepository;
+    private readonly IOutboxRepository _outboxRepository = outboxRepository;
 
-    private readonly IEventDispatcher _eventDispatcher =
-        eventDispatcher;
+    private readonly IEventDispatcher _eventDispatcher = eventDispatcher;
 
     private readonly ILogger<OutboxService> _logger = logger;
 
@@ -28,7 +26,8 @@ public class OutboxService(
         var messages =
             await _outboxRepository.GetUnpublishedMessagesAsync(
                 BatchSize,
-                DateTime.UtcNow);
+                DateTime.UtcNow,
+                cancellationToken);
 
         foreach (var message in messages)
         {
@@ -38,10 +37,12 @@ public class OutboxService(
             {
                 await _eventDispatcher.DispatchAsync(
                     message.Type,
-                    message.Payload);
+                    message.Payload,
+                    cancellationToken);
 
                 await _outboxRepository.MarkAsPublishedAsync(
-                    message.Id);
+                    message.Id,
+                    cancellationToken);
 
                 _logger.LogInformation(
                     "Outbox message {MessageId} published successfully.",
@@ -69,7 +70,8 @@ public class OutboxService(
                         message.Id,
                         attemptCount,
                         DateTime.UtcNow,
-                        ex.ToString());
+                        ex.ToString(),
+                        cancellationToken);
 
                     _logger.LogError(
                         "Outbox message {MessageId} moved to dead-letter status.",
@@ -85,7 +87,8 @@ public class OutboxService(
                         message.Id,
                         attemptCount,
                         nextAttemptAt,
-                        ex.ToString());
+                        ex.ToString(),
+                        cancellationToken);
 
                     _logger.LogWarning(
                         "Outbox message {MessageId} scheduled for retry at {NextAttemptAt}.",
