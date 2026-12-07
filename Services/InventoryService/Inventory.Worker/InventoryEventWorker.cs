@@ -16,9 +16,10 @@ public class InventoryEventWorker(ILogger<InventoryEventWorker> logger, IEventCo
     protected override async Task ExecuteAsync(CancellationToken cancellationToken)
     {
         _logger.LogInformation("Inventory worker starting...");
+        
         await _eventConsumer.ConsumeAsync<OrderCreatedEvent>(
             exchange: RabbitMqConstants.OrderExchange,
-            queue: RabbitMqConstants.InventoryQueue,
+            queue: RabbitMqConstants.InventoryOrderCreatedQueue,
             routingKey: RabbitMqConstants.OrderCreatedRoutingKey,
             message: default!,
             callback: async orderCreated =>
