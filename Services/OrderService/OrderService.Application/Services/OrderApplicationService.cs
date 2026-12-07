@@ -89,7 +89,7 @@ public class OrderApplicationService(ILogger<OrderApplicationService> logger, IO
     }
 
     public async Task<GetOrderStatusResponse?> GetOrderStatusAsync(Guid orderId)
-{
+    {
         var order = await _orderRepository.GetByIdAsync(orderId);
 
         if (order is null)
@@ -102,27 +102,4 @@ public class OrderApplicationService(ILogger<OrderApplicationService> logger, IO
         };
     }
 
-    public async Task CancelOrderAsync(Guid orderId)
-    {
-        var updated = await _orderRepository.UpdateStatusAsync(orderId, OrderStatus.Cancelled);
-
-        if (!updated)
-        {
-            _logger.LogWarning(
-                "Order {OrderId} was not completed because it was not pending.",
-                orderId);
-        }
-    }
-
-    public async Task CompleteOrderAsync(Guid orderId)
-    {
-        var updated = await _orderRepository.UpdateStatusAsync(orderId, OrderStatus.Completed);
-
-        if (!updated)
-        {
-            _logger.LogWarning(
-                "Order {OrderId} was not completed because it was not pending.",
-                orderId);
-        }
-    }
 }
