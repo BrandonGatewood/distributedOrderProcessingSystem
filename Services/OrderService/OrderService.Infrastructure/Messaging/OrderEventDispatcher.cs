@@ -11,7 +11,10 @@ public class OrderEventDispatcher(
 {
     private readonly IEventPublisher _eventPublisher = eventPublisher;
 
-    public async Task DispatchAsync(string type, string payload)
+    public async Task DispatchAsync(
+        string type,
+        string payload,
+        CancellationToken cancellationToken)
     {
         switch (type)
         {
@@ -25,7 +28,8 @@ public class OrderEventDispatcher(
                 await _eventPublisher.PublishAsync(
                     RabbitMqConstants.OrderExchange,
                     RabbitMqConstants.OrderCreatedRoutingKey,
-                    message);
+                    message,
+                    cancellationToken);
 
                 break;
             }

@@ -4,5 +4,6 @@ public interface IEventDispatcher
 {
     Task DispatchAsync(
         string type,
-        string payload);
+        string payload,
+        CancellationToken cancellationToken);
 }
