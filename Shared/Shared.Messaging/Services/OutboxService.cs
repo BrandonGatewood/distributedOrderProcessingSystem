@@ -23,6 +23,8 @@ public class OutboxService(
     public async Task ProcessPendingMessagesAsync(
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var messages =
             await _outboxRepository.GetUnpublishedMessagesAsync(
                 BatchSize,
@@ -70,12 +72,13 @@ public class OutboxService(
                         message.Id,
                         attemptCount,
                         DateTime.UtcNow,
-                        ex.ToString(),
+                        GetErrorDetails(ex),
                         cancellationToken);
 
                     _logger.LogError(
-                        "Outbox message {MessageId} moved to dead-letter status.",
-                        message.Id);
+                        "Outbox message {MessageId} moved to dead-letter status after {AttemptCount} attempts.",
+                        message.Id,
+                        attemptCount); 
                 }
                 else
                 {
@@ -87,7 +90,7 @@ public class OutboxService(
                         message.Id,
                         attemptCount,
                         nextAttemptAt,
-                        ex.ToString(),
+                        GetErrorDetails(ex),
                         cancellationToken);
 
                     _logger.LogWarning(
@@ -106,5 +109,16 @@ public class OutboxService(
             MaxDelaySeconds);
 
         return TimeSpan.FromSeconds(delaySeconds);
+    }
+
+    private static string GetErrorDetails(Exception exception)
+    {
+        const int MaxLength = 2000;
+
+        var error = exception.ToString();
+
+        return error.Length <= MaxLength
+            ? error
+            : error[..MaxLength];
     }
 }
