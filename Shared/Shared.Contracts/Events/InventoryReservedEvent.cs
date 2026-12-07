@@ -2,5 +2,5 @@ namespace Shared.Contracts.Events;
 
 public class InventoryReservedEvent 
 {
-    public Guid OrderId { get; init; }
+    public required Guid OrderId { get; init; }
 }
