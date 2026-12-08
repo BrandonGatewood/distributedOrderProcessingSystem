@@ -5,47 +5,34 @@ using RabbitMQ.Client.Events;
 using Shared.Messaging.Interfaces;
 using Microsoft.Extensions.Logging;
 
-
 namespace Shared.Messaging.RabbitMq;
 
-public class EventConsumer(ILogger<EventConsumer> logger, IRabbitMqConnection connection) : IEventConsumer
+/*
+    implement Inbox pattern to avoid processing the same message multiple times. 
+    Add BasicQosAsync to limit the number of unacknowledged messages per consumer.
+*/
+
+public class EventConsumer(
+    ILogger<EventConsumer> logger,
+    IRabbitMqConnection connection)
+    : IEventConsumer
 {
     private readonly ILogger<EventConsumer> _logger = logger;
     private readonly IRabbitMqConnection _connection = connection;
 
-    public async Task ConsumeAsync<T>(string exchange, string queue, string routingKey, T message, Func<T, Task> callback, CancellationToken cancellationToken)
+    public async Task ConsumeAsync<T>(
+        string queue,
+        Func<T, Task> callback,
+        CancellationToken cancellationToken)
     {
         // Create channel
-        await using var channel = await _connection.Connection.CreateChannelAsync();
-
-        // Declare message exchange
-        await channel.ExchangeDeclareAsync(
-            exchange: exchange,
-            type: ExchangeType.Topic,
-            durable: true,
-            cancellationToken: cancellationToken
-        );
-
-        // Create queue
-        await channel.QueueDeclareAsync(
-            queue: queue,
-            durable: true,
-            exclusive: false,
-            autoDelete: false,
-            cancellationToken: cancellationToken
-        );
-
-        // Connect queue to exchange
-        await channel.QueueBindAsync(
-            queue: queue,
-            exchange: exchange,
-            routingKey: routingKey,
-            cancellationToken: cancellationToken
-        );
+        await using var channel =
+            await _connection.Connection.CreateChannelAsync(
+                cancellationToken: cancellationToken);
 
         var consumer = new AsyncEventingBasicConsumer(channel);
 
-        // Message recieved
+        // Message received
         consumer.ReceivedAsync += async (_, args) =>
         {
             try
@@ -54,39 +41,39 @@ public class EventConsumer(ILogger<EventConsumer> logger, IRabbitMqConnection co
 
                 var json = Encoding.UTF8.GetString(body);
 
-                var message = JsonSerializer.Deserialize<T>(json);
+                var receivedMessage = JsonSerializer.Deserialize<T>(json);
 
-                if (message == null)
+                if (receivedMessage == null)
                 {
+                    _logger.LogWarning(
+                        "Received invalid message from queue {Queue}",
+                        queue);
+
                     await channel.BasicNackAsync(
                         args.DeliveryTag,
                         multiple: false,
-                        requeue: false
-                    );
+                        requeue: false);
 
                     return;
                 }
 
-                await callback(message);
+                await callback(receivedMessage);
 
                 await channel.BasicAckAsync(
                     args.DeliveryTag,
-                    multiple: false
-                );
+                    multiple: false);
             }
             catch (Exception ex)
             {
                 _logger.LogError(
                     ex,
                     "Error processing message from queue {Queue}",
-                    queue
-                );
+                    queue);
 
                 await channel.BasicNackAsync(
                     args.DeliveryTag,
                     multiple: false,
-                    requeue: true
-                );
+                    requeue: true);
             }
         };
 
@@ -95,14 +82,11 @@ public class EventConsumer(ILogger<EventConsumer> logger, IRabbitMqConnection co
             queue: queue,
             autoAck: false,
             consumer: consumer,
-            cancellationToken: cancellationToken
-        );
-
+            cancellationToken: cancellationToken);
 
         // Keep the BackgroundService alive
         await Task.Delay(
             Timeout.Infinite,
-            cancellationToken
-        );  
+            cancellationToken);
     }
 }
