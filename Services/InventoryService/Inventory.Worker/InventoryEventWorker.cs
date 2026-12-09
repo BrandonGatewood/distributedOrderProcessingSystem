@@ -18,10 +18,7 @@ public class InventoryEventWorker(ILogger<InventoryEventWorker> logger, IEventCo
         _logger.LogInformation("Inventory worker starting...");
         
         await _eventConsumer.ConsumeAsync<OrderCreatedEvent>(
-            exchange: RabbitMqConstants.OrderExchange,
             queue: RabbitMqConstants.InventoryOrderCreatedQueue,
-            routingKey: RabbitMqConstants.OrderCreatedRoutingKey,
-            message: default!,
             callback: async orderCreated =>
             {
                 _logger.LogInformation(
@@ -48,7 +45,8 @@ public class InventoryEventWorker(ILogger<InventoryEventWorker> logger, IEventCo
                             new InventoryReservedEvent
                             {
                                 OrderId = orderCreated.OrderId
-                            });
+                            },
+                            cancellationToken);
 
                         _logger.LogInformation(
                             "Published InventoryReservedEvent for order {OrderId}",
@@ -76,7 +74,8 @@ public class InventoryEventWorker(ILogger<InventoryEventWorker> logger, IEventCo
                             {
                                 OrderId = orderCreated.OrderId,
                                 Reason = $"Product {result.ProductId} does not exist"
-                            });
+                            },
+                            cancellationToken);
 
                         _logger.LogInformation(
                             "Published InventoryFailedEvent for order {OrderId}",
@@ -100,7 +99,8 @@ public class InventoryEventWorker(ILogger<InventoryEventWorker> logger, IEventCo
                             {
                                 OrderId = orderCreated.OrderId,
                                 Reason = $"Insufficient inventory for product {result.ProductId}"
-                            });
+                            },
+                            cancellationToken);
 
                         _logger.LogInformation(
                             "Published InventoryFailedEvent for order {OrderId}",
