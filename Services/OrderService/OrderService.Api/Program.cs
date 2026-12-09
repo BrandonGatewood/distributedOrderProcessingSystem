@@ -6,7 +6,6 @@ using OrderService.Application.Interfaces;
 using OrderService.Application.Services;
 using OrderService.Infrastructure.Data;
 using OrderService.Infrastructure.Messaging;
-using OrderService.Infrastructure.Messaging.Topology;
 using OrderService.Infrastructure.Repositories;
 using Shared.Messaging.BackgroundServices;
 using Shared.Messaging.Configuration;
