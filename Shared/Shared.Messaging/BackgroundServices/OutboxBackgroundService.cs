@@ -7,11 +7,11 @@ namespace Shared.Messaging.BackgroundServices;
 
 public class OutboxBackgroundService(
     IServiceScopeFactory scopeFactory,
-    ILogger<OutboxBackgroundWorker> logger)
+    ILogger<OutboxBackgroundService> logger)
     : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
-    private readonly ILogger<OutboxBackgroundWorker> _logger = logger;
+    private readonly ILogger<OutboxBackgroundService> _logger = logger;
 
     private static readonly TimeSpan ProcessingInterval =
         TimeSpan.FromSeconds(5);
@@ -19,7 +19,7 @@ public class OutboxBackgroundService(
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
-        _logger.LogInformation("Outbox background worker started.");
+        _logger.LogInformation("Outbox background Service started.");
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -58,6 +58,6 @@ public class OutboxBackgroundService(
             }
         }
 
-        _logger.LogInformation("Outbox background worker stopped.");
+        _logger.LogInformation("Outbox background service stopped.");
     }
 }
