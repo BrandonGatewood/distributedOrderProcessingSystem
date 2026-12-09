@@ -15,38 +15,43 @@ public class OrderRepository(OrderDbContext context, ILogger<OrderRepository> lo
 
     public async Task AddWithOutboxMessageAsync(Order order, OutboxMessage outboxMessage)
     {
-        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var strategy = _context.Database.CreateExecutionStrategy();
 
-        try
+        await strategy.ExecuteAsync(async () =>
         {
-            await _context.Orders.AddAsync(order);
-            await _context.OutboxMessages.AddAsync(outboxMessage);
-            await _context.SaveChangesAsync();
-
-            await transaction.CommitAsync();
-        } 
-        catch (Exception ex)
-        {
-            _logger.LogError(
-                ex,
-                "Failed to persist order {OrderId} and outbox message {OutboxMessageId}.",
-                order.Id,
-                outboxMessage.Id); 
+            await using var transaction = await _context.Database.BeginTransactionAsync();
 
             try
             {
-                await transaction.RollbackAsync();
+                await _context.Orders.AddAsync(order);
+                await _context.OutboxMessages.AddAsync(outboxMessage);
+                await _context.SaveChangesAsync();
+
+                await transaction.CommitAsync();
             }
-            catch (Exception rollbackEx)
+            catch (Exception ex)
             {
                 _logger.LogError(
-                    rollbackEx,
-                    "Failed to rollback transaction for order {OrderId}.",
-                    order.Id);
-            }
+                    ex,
+                    "Failed to persist order {OrderId} and outbox message {OutboxMessageId}.",
+                    order.Id,
+                    outboxMessage.Id);
 
-            throw;
-        } 
+                try
+                {
+                    await transaction.RollbackAsync();
+                }
+                catch (Exception rollbackEx)
+                {
+                    _logger.LogError(
+                        rollbackEx,
+                        "Failed to rollback transaction for order {OrderId}.",
+                        order.Id);
+                }
+
+                throw;
+            }
+        }); 
     }
 
     public async Task<Order?> GetByIdAsync(Guid orderId)
