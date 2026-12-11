@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using Shared.Messaging.Interfaces;
 using RabbitMQ.Client;
 using Microsoft.Extensions.Logging;
@@ -14,10 +13,10 @@ public class EventPublisher(
     private readonly ILogger<EventPublisher> _logger = logger;
     private readonly IRabbitMqConnection _connection = connection;
 
-    public async Task PublishAsync<T>(
+    public async Task PublishAsync(
         string exchange,
         string routingKey,
-        T message,
+        string payload,
         CancellationToken cancellationToken)
     {
         try
@@ -30,9 +29,7 @@ public class EventPublisher(
                         publisherConfirmationTrackingEnabled: true),
                     cancellationToken);
 
-            var json = JsonSerializer.Serialize(message);
-
-            var body = Encoding.UTF8.GetBytes(json);
+            var body = Encoding.UTF8.GetBytes(payload);
 
             // Publish the message
             await channel.BasicPublishAsync(

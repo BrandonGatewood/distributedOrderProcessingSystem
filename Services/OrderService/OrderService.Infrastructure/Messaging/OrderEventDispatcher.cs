@@ -20,15 +20,10 @@ public class OrderEventDispatcher(
         {
             case nameof(OrderCreatedEvent):
             {
-                var message =
-                    JsonSerializer.Deserialize<OrderCreatedEvent>(payload)
-                    ?? throw new InvalidOperationException(
-                        "Failed to deserialize OrderCreatedEvent.");
-
                 await _eventPublisher.PublishAsync(
                     RabbitMqConstants.OrderExchange,
                     RabbitMqConstants.OrderCreatedRoutingKey,
-                    message,
+                    payload,
                     cancellationToken);
 
                 break;

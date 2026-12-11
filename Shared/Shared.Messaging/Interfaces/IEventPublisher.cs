@@ -2,9 +2,9 @@ namespace Shared.Messaging.Interfaces;
 
 public interface IEventPublisher
 {
-    Task PublishAsync<T>(
+    Task PublishAsync(
         string exchange,
         string routingKey,
-        T message,
+        string payload,
         CancellationToken cancellationToken);
 }
