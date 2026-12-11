@@ -2,8 +2,8 @@ namespace Shared.Messaging.Interfaces;
 
 public interface IEventConsumer
 {
-    Task ConsumeAsync<T>(
+    Task ConsumeAsync(
         string queue,
-        Func<T, Task> callback,
+        Func<string, Task> callback,
         CancellationToken cancellationToken);
 }

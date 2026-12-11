@@ -1,3 +1,4 @@
+
 using System.Text;
 using System.Text.Json;
 using RabbitMQ.Client;
@@ -7,11 +8,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Shared.Messaging.RabbitMq;
 
-/*
-    implement Inbox pattern to avoid processing the same message multiple times. 
-    Add BasicQosAsync to limit the number of unacknowledged messages per consumer.
-*/
-
 public class EventConsumer(
     ILogger<EventConsumer> logger,
     IRabbitMqConnection connection)
@@ -20,15 +16,22 @@ public class EventConsumer(
     private readonly ILogger<EventConsumer> _logger = logger;
     private readonly IRabbitMqConnection _connection = connection;
 
-    public async Task ConsumeAsync<T>(
+    public async Task ConsumeAsync(
         string queue,
-        Func<T, Task> callback,
+        Func<string, Task> callback,
         CancellationToken cancellationToken)
     {
         // Create channel
         await using var channel =
             await _connection.Connection.CreateChannelAsync(
                 cancellationToken: cancellationToken);
+
+        // Limit unacknowledged messages
+        await channel.BasicQosAsync(
+            prefetchSize: 0,
+            prefetchCount: 1,
+            global: false,
+            cancellationToken: cancellationToken);
 
         var consumer = new AsyncEventingBasicConsumer(channel);
 
@@ -37,27 +40,10 @@ public class EventConsumer(
         {
             try
             {
-                var body = args.Body.ToArray();
+                var payload = Encoding.UTF8.GetString(
+                    args.Body.ToArray());
 
-                var json = Encoding.UTF8.GetString(body);
-
-                var receivedMessage = JsonSerializer.Deserialize<T>(json);
-
-                if (receivedMessage == null)
-                {
-                    _logger.LogWarning(
-                        "Received invalid message from queue {Queue}",
-                        queue);
-
-                    await channel.BasicNackAsync(
-                        args.DeliveryTag,
-                        multiple: false,
-                        requeue: false);
-
-                    return;
-                }
-
-                await callback(receivedMessage);
+                await callback(payload);
 
                 await channel.BasicAckAsync(
                     args.DeliveryTag,
