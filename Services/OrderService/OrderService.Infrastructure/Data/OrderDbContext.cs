@@ -57,13 +57,10 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
                 .HasDatabaseName("IX_OutboxMessages_Pending_CreatedAt")
                 .HasFilter("\"PublishedAt\" IS NULL AND \"DeadLetteredAt\" IS NULL");
 
-            // Future indexes:
-            // Index for retrieving pending messages by scheduled retry time. 
-            /*
+            // Index for finding messages eligible for retry.
             entity.HasIndex(m => m.NextAttemptAt)
                 .HasDatabaseName("IX_OutboxMessages_Pending_NextAttemptAt")
                 .HasFilter("\"PublishedAt\" IS NULL AND \"DeadLetteredAt\" IS NULL");
-            */
         });
     }
 }
