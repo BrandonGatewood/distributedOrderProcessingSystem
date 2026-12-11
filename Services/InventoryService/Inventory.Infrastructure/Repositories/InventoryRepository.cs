@@ -19,29 +19,6 @@ public class InventoryRepository(InventoryDbContext context) : IInventoryReposit
             await using var transaction =
                 await _context.Database.BeginTransactionAsync(cancellationToken);
 
-            // Idempotency check: if the message has already been processed, skip inventory procssesing.
-            var inserted = await _context.Database
-            .ExecuteSqlInterpolatedAsync($@"
-                INSERT INTO ""InboxMessages""
-                    (""MessageId"", ""MessageType"", ""ProcessedAt"")
-                VALUES
-                    ({messageId}, {"OrderCreatedEvent"}, {DateTime.UtcNow})
-                ON CONFLICT (""MessageId"") DO NOTHING;
-            ");
-
-            // Message already processed
-            if (inserted == 0)
-            {
-                await transaction.CommitAsync(cancellationToken);
-                return new InventoryProcessingResult
-                {
-                    Status = InventoryProcessingStatus.AlreadyProcessed,
-                    ProductId = null,
-                    RequestedQuantity = null,
-                    AvailableQuantity = null
-                };
-            }
-
             // Always lock products in the same order.
             var orderedItems = items
                 .OrderBy(x => x.ProductId)
