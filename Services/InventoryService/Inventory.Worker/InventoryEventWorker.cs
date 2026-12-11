@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Inventory.Application.Interfaces;
 using Inventory.Domain.Entities;
 using Inventory.Domain.Enums;
@@ -17,97 +18,29 @@ public class InventoryEventWorker(ILogger<InventoryEventWorker> logger, IEventCo
     {
         _logger.LogInformation("Inventory worker starting...");
         
-        await _eventConsumer.ConsumeAsync<OrderCreatedEvent>(
+        await _eventConsumer.ConsumeAsync(
             queue: RabbitMqConstants.InventoryOrderCreatedQueue,
-            callback: async orderCreated =>
+            callback: async payload =>
             {
+                await using var scope =
+                    _serviceScopeFactory.CreateAsyncScope();
+
+                var inboxService =
+                    scope.ServiceProvider.GetRequiredService<IInboxService>();
+
+                var orderCreatedEvent =
+                    JsonSerializer.Deserialize<OrderCreatedEvent>(payload) 
+                        ?? throw new JsonException("Invalid OrderCreatedEvent payload.");
+
+                await inboxService.SaveMessageAsync(
+                    orderCreatedEvent.MessageId,
+                    payload,
+                    cancellationToken);
+
                 _logger.LogInformation(
-                    "Processing inventory for order {OrderId}",
-                    orderCreated.OrderId
-                );
-
-                using var scope = _serviceScopeFactory.CreateScope();
-                var inventoryService = scope.ServiceProvider.GetRequiredService<IInventoryService>();
-                var eventPublisher = scope.ServiceProvider.GetRequiredService<IEventPublisher>();
-
-                InventoryProcessingResult result = await inventoryService.ProcessInventoryAsync(orderCreated, cancellationToken);
-
-                switch (result.Status)
-                {
-                    case InventoryProcessingStatus.Reserved:
-                        _logger.LogInformation(
-                            "Inventory successfully reserved for order {OrderId}",
-                            orderCreated.OrderId);
-
-                        await eventPublisher.PublishAsync(
-                            RabbitMqConstants.InventoryExchange,
-                            RabbitMqConstants.InventoryReservedRoutingKey,
-                            new InventoryReservedEvent
-                            {
-                                OrderId = orderCreated.OrderId
-                            },
-                            cancellationToken);
-
-                        _logger.LogInformation(
-                            "Published InventoryReservedEvent for order {OrderId}",
-                            orderCreated.OrderId);
-
-                        break;
-
-                    case InventoryProcessingStatus.AlreadyProcessed:
-                        _logger.LogInformation(
-                            "Ignoring duplicate OrderCreatedEvent for order {OrderId}",
-                            orderCreated.OrderId);
-
-                        break;
-
-                    case InventoryProcessingStatus.ProductNotFound:
-                        _logger.LogWarning(
-                            "Inventory reservation failed for order {OrderId}: Product {ProductId} does not exist",
-                            orderCreated.OrderId,
-                            result.ProductId);
-
-                        await eventPublisher.PublishAsync(
-                            RabbitMqConstants.InventoryExchange,
-                            RabbitMqConstants.InventoryFailedRoutingKey,
-                            new InventoryFailedEvent
-                            {
-                                OrderId = orderCreated.OrderId,
-                                Reason = $"Product {result.ProductId} does not exist"
-                            },
-                            cancellationToken);
-
-                        _logger.LogInformation(
-                            "Published InventoryFailedEvent for order {OrderId}",
-                            orderCreated.OrderId);
-
-                        break;
-
-                    case InventoryProcessingStatus.InsufficientInventory:
-
-                        _logger.LogWarning(
-                            "Inventory reservation failed for order {OrderId}: Product {ProductId} requested quantity {RequestedQuantity}, available quantity {AvailableQuantity}",
-                            orderCreated.OrderId,
-                            result.ProductId,
-                            result.RequestedQuantity,
-                            result.AvailableQuantity);
-
-                        await eventPublisher.PublishAsync(
-                            RabbitMqConstants.InventoryExchange,
-                            RabbitMqConstants.InventoryFailedRoutingKey,
-                            new InventoryFailedEvent
-                            {
-                                OrderId = orderCreated.OrderId,
-                                Reason = $"Insufficient inventory for product {result.ProductId}"
-                            },
-                            cancellationToken);
-
-                        _logger.LogInformation(
-                            "Published InventoryFailedEvent for order {OrderId}",
-                            orderCreated.OrderId);
-
-                        break;
-                }
+                    "Added OrderCreatedEvent {MessageId} to inbox for order {OrderId}",
+                    orderCreatedEvent.MessageId,
+                    orderCreatedEvent.OrderId);
             },
             cancellationToken: cancellationToken 
         );
