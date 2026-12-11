@@ -6,7 +6,6 @@ using OrderService.Application.Interfaces;
 using OrderService.Domain.Entities;
 using OrderService.Domain.Enums;
 using Shared.Contracts.Events;
-using Shared.Messaging.Constants;
 using Shared.Messaging.Entities;
 using Shared.Messaging.Interfaces;
 
@@ -63,11 +62,6 @@ public class OrderApplicationService(ILogger<OrderApplicationService> logger, IO
             Type = nameof(OrderCreatedEvent),
             Payload = JsonSerializer.Serialize(orderCreatedEvent),
             CreatedAt = DateTime.UtcNow,
-            PublishedAt = null,
-            AttemptCount = 0,
-            NextAttemptAt = null,
-            LastError = null,
-            DeadLetteredAt = null
         };
 
         // save order and outbox message to db
