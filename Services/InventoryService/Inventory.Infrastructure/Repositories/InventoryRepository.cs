@@ -1,4 +1,5 @@
 using Inventory.Application.Interfaces;
+using Inventory.Application.Models;
 using Inventory.Domain.Entities;
 using Inventory.Domain.Enums;
 using Inventory.Infrastructure.Data;
@@ -10,76 +11,90 @@ public class InventoryRepository(InventoryDbContext context) : IInventoryReposit
 {
     private readonly InventoryDbContext _context = context;
 
-    public async Task<InventoryProcessingResult> TryReserveOrderAsync(Guid messageId, IEnumerable<InventoryItem> items, CancellationToken cancellationToken)
+    public async Task<InventoryProcessingResult> TryReserveOrderAsync(
+        IEnumerable<InventoryReservationItem> items,
+        CancellationToken cancellationToken)
     {
-        var strategy = _context.Database.CreateExecutionStrategy();
+        // Aggregate quantities in case an order contains
+        // multiple lines for the same product.
+        var orderedItems = items
+            .GroupBy(x => x.ProductId)
+            .Select(g => new
+            {
+                ProductId = g.Key,
+                Quantity = g.Sum(x => x.Quantity)
+            })
+            .OrderBy(x => x.ProductId)
+            .ToList();
 
-        return await strategy.ExecuteAsync(async () =>
+        var productIds = orderedItems
+            .Select(x => x.ProductId)
+            .ToList();
+
+        // Lock all existing products in a consistent order.
+        var inventoryItems = await _context.InventoryItems
+            .FromSqlInterpolated($"""
+                SELECT *
+                FROM "InventoryItems"
+                WHERE "ProductId" ANY({productIds})
+                ORDER BY "ProductId"
+                FOR UPDATE
+                """)
+            .ToListAsync(cancellationToken);
+
+        var inventoryByProductId = inventoryItems
+            .ToDictionary(x => x.ProductId);
+
+        // First validate that every product exists.
+        foreach (var item in orderedItems)
         {
-            await using var transaction =
-                await _context.Database.BeginTransactionAsync(cancellationToken);
-
-            // Always lock products in the same order.
-            var orderedItems = items
-                .OrderBy(x => x.ProductId)
-                .ToList();
-
-            foreach (var item in orderedItems)
+            if (!inventoryByProductId.TryGetValue(
+                    item.ProductId, out _))
             {
-                var inventory = await _context.InventoryItems
-                    .FromSqlInterpolated($"""
-                        SELECT *
-                        FROM "InventoryItems"
-                        WHERE "ProductId" = {item.ProductId}
-                        FOR UPDATE
-                        """)
-                    .SingleOrDefaultAsync(cancellationToken);
-
-                // Product doesn't exist.
-                if (inventory is null)
+                return new InventoryProcessingResult
                 {
-                    await transaction.RollbackAsync(cancellationToken);
-
-                    return new InventoryProcessingResult
-                    {
-                        Status = InventoryProcessingStatus.ProductNotFound,
-                        ProductId = item.ProductId,
-                        RequestedQuantity = null,
-                        AvailableQuantity = null
-                    };
-                }
-
-                // Not enough inventory.
-                if (inventory.Quantity < item.Quantity)
-                {
-                    await transaction.RollbackAsync(cancellationToken);
-                    
-                    return new InventoryProcessingResult
-                    {
-                        Status = InventoryProcessingStatus.InsufficientInventory,
-                        ProductId = item.ProductId,
-                        RequestedQuantity = item.Quantity,
-                        AvailableQuantity = inventory.Quantity 
-                    }; 
-                }
-
-                // Reserve the inventory.
-                inventory.Quantity -= item.Quantity;
-            }
-
-            // Persist all inventory changes.
-            await _context.SaveChangesAsync(cancellationToken);
-
-            // Make all changes permanent.
-            await transaction.CommitAsync(cancellationToken);
-
-            return new InventoryProcessingResult
-            {
-                    Status = InventoryProcessingStatus.Reserved,
-                    ProductId = null,
+                    Status = InventoryProcessingStatus.ProductNotFound,
+                    ProductId = item.ProductId,
                     RequestedQuantity = null,
                     AvailableQuantity = null
-            }; 
-        });
+                };
+            }
+        }
+
+        // Then validate that every product has sufficient stock.
+        foreach (var item in orderedItems)
+        {
+            var inventory = inventoryByProductId[item.ProductId];
+
+            if (inventory.Quantity < item.Quantity)
+            {
+                return new InventoryProcessingResult
+                {
+                    Status = InventoryProcessingStatus.InsufficientInventory,
+                    ProductId = item.ProductId,
+                    RequestedQuantity = item.Quantity,
+                    AvailableQuantity = inventory.Quantity
+                };
+            }
+        }
+
+        // All products exist and have sufficient stock.
+        // Now we can safely update every inventory record.
+        foreach (var item in orderedItems)
+        {
+            var inventory = inventoryByProductId[item.ProductId];
+
+            inventory.Quantity -= item.Quantity;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return new InventoryProcessingResult
+        {
+            Status = InventoryProcessingStatus.Reserved,
+            ProductId = null,
+            RequestedQuantity = null,
+            AvailableQuantity = null
+        };
     } 
 }
