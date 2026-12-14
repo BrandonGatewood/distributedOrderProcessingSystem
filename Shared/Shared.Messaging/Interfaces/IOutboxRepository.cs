@@ -4,12 +4,11 @@ namespace Shared.Messaging.Interfaces;
 
 public interface IOutboxRepository : IMessageRepository
 {
-    Task<List<OutboxMessage>> GetUnpublishedMessagesAsync(
-        int batchSize, 
+    Task<OutboxMessage?> GetNextUnpublishedMessageAsync(
         DateTime currentTime,
         CancellationToken cancellationToken);
 
-    Task MarkAsPublishedAsync(
+    Task<bool> MarkAsPublishedAsync(
         Guid messageId,
         CancellationToken cancellationToken);
 }
