@@ -69,9 +69,15 @@ public class InboxService(
                 message.Payload,
                 cancellationToken);
 
-            await inboxRepository.MarkAsProcessedAsync(
+            bool updated = await inboxRepository.MarkAsProcessedAsync(
                 message.Id,
                 cancellationToken);
+
+            if (!updated)
+            {
+                throw new InvalidOperationException(
+                    $"Inbox message {message.Id} could not be marked as processed.");
+            }
 
             await transaction.CommitAsync(cancellationToken);
 

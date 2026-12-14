@@ -29,20 +29,21 @@ public class InboxRepository(InventoryDbContext context): IInboxRepository
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    public async Task MarkAsProcessedAsync(
+    public async Task<bool> MarkAsProcessedAsync(
         Guid messageId,
         CancellationToken cancellationToken)
     {
-        await _context.InboxMessages
-            .Where(m =>
-                m.Id == messageId &&
-                m.ProcessedAt == null &&
-                m.DeadLetteredAt == null)
-            .ExecuteUpdateAsync(setters =>
-                setters.SetProperty(
-                    m => m.ProcessedAt,
-                    DateTime.UtcNow),
+        int affectedRows = await _context.InboxMessages
+            .Where(x =>
+                x.Id == messageId &&
+                x.ProcessedAt == null &&
+                x.DeadLetteredAt == null)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(x => x.ProcessedAt, DateTime.UtcNow),
                 cancellationToken);
+
+        return affectedRows == 1;
     }
 
     public async Task<bool> TryAddAsync(

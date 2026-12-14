@@ -8,7 +8,7 @@ public interface IInboxRepository : IMessageRepository
         DateTime currentTime,
         CancellationToken cancellationToken);
 
-    Task MarkAsProcessedAsync(
+    Task<bool> MarkAsProcessedAsync(
         Guid messageId,
         CancellationToken cancellationToken);
 
