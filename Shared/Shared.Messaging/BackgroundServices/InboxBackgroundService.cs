@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Shared.Messaging.Services;
+using Shared.Messaging.Interfaces;
 
 namespace Shared.Messaging.BackgroundServices;
 
@@ -28,7 +28,7 @@ public class InboxBackgroundService(
                 using var scope = _scopeFactory.CreateAsyncScope();
 
                 var inboxService =
-                    scope.ServiceProvider.GetRequiredService<InboxService>();
+                    scope.ServiceProvider.GetRequiredService<IInboxService>();
 
                 await inboxService.ProcessPendingMessagesAsync(
                     stoppingToken);
