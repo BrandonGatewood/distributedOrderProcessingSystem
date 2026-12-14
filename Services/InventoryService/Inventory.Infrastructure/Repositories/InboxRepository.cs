@@ -75,20 +75,20 @@ public class InboxRepository(InventoryDbContext context): IInboxRepository
         string error,
         CancellationToken cancellationToken)
     {
-            int rowsUpdated = await _context.InboxMessages
-        .Where(x =>
-            x.Id == messageId &&
-            x.ProcessedAt == null &&
-            x.DeadLetteredAt == null &&
-            x.AttemptCount == attemptCount - 1)
-        .ExecuteUpdateAsync(
-            setters => setters
-                .SetProperty(x => x.AttemptCount, attemptCount)
-                .SetProperty(x => x.NextAttemptAt, nextAttemptAt)
-                .SetProperty(x => x.LastError, error),
-            cancellationToken);
+        int rowsUpdated = await _context.InboxMessages
+            .Where(x =>
+                x.Id == messageId &&
+                x.ProcessedAt == null &&
+                x.DeadLetteredAt == null &&
+                x.AttemptCount == attemptCount - 1)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(x => x.AttemptCount, attemptCount)
+                    .SetProperty(x => x.NextAttemptAt, nextAttemptAt)
+                    .SetProperty(x => x.LastError, error),
+                cancellationToken);
 
-    return rowsUpdated == 1;
+        return rowsUpdated == 1;
     }
 
     public async Task<bool> MarkAsDeadLetterAsync(
@@ -99,17 +99,17 @@ public class InboxRepository(InventoryDbContext context): IInboxRepository
         CancellationToken cancellationToken)
     {
         int rowsUpdated = await _context.InboxMessages
-        .Where(x =>
-            x.Id == messageId &&
-            x.ProcessedAt == null &&
-            x.DeadLetteredAt == null &&
-            x.AttemptCount == attemptCount - 1)
-        .ExecuteUpdateAsync(
-            setters => setters
-                .SetProperty(x => x.AttemptCount, attemptCount)
-                .SetProperty(x => x.DeadLetteredAt, deadLetteredAt)
-                .SetProperty(x => x.LastError, error),
-            cancellationToken);
+            .Where(x =>
+                x.Id == messageId &&
+                x.ProcessedAt == null &&
+                x.DeadLetteredAt == null &&
+                x.AttemptCount == attemptCount - 1)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(x => x.AttemptCount, attemptCount)
+                    .SetProperty(x => x.DeadLetteredAt, deadLetteredAt)
+                    .SetProperty(x => x.LastError, error),
+                cancellationToken);
 
         return rowsUpdated == 1;
     } 
