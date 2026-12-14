@@ -4,14 +4,14 @@ namespace Shared.Messaging.Interfaces;
 
 public interface IMessageRepository
 {
-    Task ScheduleRetryAsync(
+    Task<bool> ScheduleRetryAsync(
         Guid messageId,
         int attemptCount,
         DateTime nextAttemptAt,
         string error,
         CancellationToken cancellationToken);
 
-    Task MarkAsDeadLetterAsync(
+    Task<bool> MarkAsDeadLetterAsync(
         Guid messageId,
         int attemptCount,
         DateTime deadLetteredAt,

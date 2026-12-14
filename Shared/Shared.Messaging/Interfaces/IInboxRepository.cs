@@ -4,8 +4,7 @@ namespace Shared.Messaging.Interfaces;
 
 public interface IInboxRepository : IMessageRepository
 {
-    Task<List<InboxMessage>> GetUnprocessedMessagesAsync(
-        int batchSize,
+    Task<InboxMessage?> GetNextUnprocessedMessageAsync(
         DateTime currentTime,
         CancellationToken cancellationToken);
 

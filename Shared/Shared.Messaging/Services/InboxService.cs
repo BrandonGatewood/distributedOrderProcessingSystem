@@ -6,12 +6,10 @@ using Shared.Messaging.Interfaces;
 namespace Shared.Messaging.Services;
 
 public class InboxService(
-    IInboxRepository inboxRepository,
     IServiceScopeFactory scopeFactory,
     ILogger<InboxService> logger)
     : IInboxService
 {
-    private readonly IInboxRepository _inboxRepository = inboxRepository;
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
     private readonly ILogger<InboxService> _logger = logger;
 
@@ -23,20 +21,26 @@ public class InboxService(
     public async Task ProcessPendingMessagesAsync(
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var messages =
-            await _inboxRepository.GetUnprocessedMessagesAsync(
-                BatchSize,
-                DateTime.UtcNow,
-                cancellationToken);
-
-        foreach (var message in messages)
+        for (int i = 0; i < BatchSize; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            await using var scope =
-                _scopeFactory.CreateAsyncScope();
+            bool processed = await ProcessNextMessageAsync(
+                cancellationToken);
+
+            if (!processed)
+                break; 
+        } 
+    }
+
+    private async Task<bool> ProcessNextMessageAsync(
+        CancellationToken cancellationToken)
+    {
+        InboxMessage? message = null;
+
+        try
+        {
+           await using var scope = _scopeFactory.CreateAsyncScope();
 
             var inboxRepository = scope.ServiceProvider
                 .GetRequiredService<IInboxRepository>();
@@ -47,38 +51,23 @@ public class InboxService(
             var eventHandler = scope.ServiceProvider
                 .GetRequiredService<IEventHandler>();
 
-            await ProcessMessageAsync(
-                message,
-                inboxRepository,
-                unitOfWork,
-                eventHandler,
-                cancellationToken);
-        }
-    }
-
-    private async Task ProcessMessageAsync(
-        InboxMessage message,
-        IInboxRepository inboxRepository,
-        IUnitOfWork unitOfWork,
-        IEventHandler eventHandler,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
             await using var transaction =
                 await unitOfWork.BeginTransactionAsync(
                     cancellationToken);
+
+            message = await inboxRepository.GetNextUnprocessedMessageAsync(
+                DateTime.UtcNow,
+                cancellationToken);
+
+            if (message == null)
+            {
+                return false;
+            }
 
             await eventHandler.HandleAsync(
                 message.Type,
                 message.Payload,
                 cancellationToken);
-
-            /*
-                Future enhancement: Outbox pattern for publishing inventory processing results from HandleAsync.
-                    This should be done here or in the handleAsync method?
-                    This just needs to save the message to OutboxMessage table for InventoryProcessingResult event.
-            */
 
             await inboxRepository.MarkAsProcessedAsync(
                 message.Id,
@@ -89,6 +78,8 @@ public class InboxService(
             _logger.LogInformation(
                 "Inbox message {MessageId} processed successfully.",
                 message.Id);
+
+            return true; 
         }
         catch (OperationCanceledException)
             when (cancellationToken.IsCancellationRequested)
@@ -97,6 +88,15 @@ public class InboxService(
         }
         catch (Exception ex)
         {
+            if (message == null)
+            {
+                _logger.LogError(
+                    ex,
+                    "An error occurred before an inbox message could be retrieved.");
+
+                throw;
+            }
+
             int attemptCount = message.AttemptCount + 1;
 
             _logger.LogError(
@@ -106,27 +106,73 @@ public class InboxService(
                 attemptCount,
                 MaxAttempts);
 
+            // The original transaction and DI scope have been disposed here.
+            // Use a fresh scope to update the retry information.
+
+            await using var retryScope =
+                _scopeFactory.CreateAsyncScope();
+
+            var retryRepository = retryScope.ServiceProvider
+                .GetRequiredService<IInboxRepository>();
+
             if (attemptCount >= MaxAttempts)
             {
-                await inboxRepository.MarkAsDeadLetterAsync(
+                bool updated = await retryRepository.MarkAsDeadLetterAsync(
                     message.Id,
                     attemptCount,
                     DateTime.UtcNow,
                     GetErrorDetails(ex),
                     cancellationToken);
+
+                if (updated)
+                {
+                    _logger.LogError(
+                        ex,
+                        "Inbox message {MessageId} of type {MessageType} moved to dead-letter status after {AttemptCount} attempts.",
+                        message.Id,
+                        message.Type,
+                        attemptCount);
+                }
+                else
+                {
+                    _logger.LogWarning(
+                        "Dead-letter update skipped for inbox message {MessageId}. The message state or attempt count has changed.",
+                        message.Id);
+                }
             }
             else
             {
                 var delay = CalculateRetryDelay(attemptCount);
                 var nextAttemptAt = DateTime.UtcNow.Add(delay);
 
-                await inboxRepository.ScheduleRetryAsync(
+                bool updated = await retryRepository.ScheduleRetryAsync(
                     message.Id,
                     attemptCount,
                     nextAttemptAt,
                     GetErrorDetails(ex),
                     cancellationToken);
+
+                if (updated)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Failed to process inbox message {MessageId} of type {MessageType}. Attempt {AttemptCount}/{MaxAttempts}. Next retry at {NextAttemptAt}.",
+                        message.Id,
+                        message.Type,
+                        attemptCount,
+                        MaxAttempts,
+                        nextAttemptAt);
+                }
+                else
+                {
+                    _logger.LogWarning(
+                        "Retry scheduling skipped for inbox message {MessageId}. The message state or attempt count has changed.",
+                        message.Id);
+                }
             }
+
+            // A failed message does not stop the remaining batch.
+            return true;
         }
     }
 
