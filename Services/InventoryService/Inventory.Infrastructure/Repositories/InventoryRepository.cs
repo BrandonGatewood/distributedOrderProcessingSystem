@@ -29,7 +29,7 @@ public class InventoryRepository(InventoryDbContext context) : IInventoryReposit
 
         var productIds = orderedItems
             .Select(x => x.ProductId)
-            .ToList();
+            .ToArray();
 
         // Lock all existing products in a consistent order.
         var inventoryItems = await _context.InventoryItems
