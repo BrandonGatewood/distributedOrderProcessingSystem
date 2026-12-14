@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Shared.Messaging.Interfaces;
 using Shared.Messaging.Constants;
 using Shared.Contracts.Events;

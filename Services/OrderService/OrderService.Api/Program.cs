@@ -1,7 +1,5 @@
-
 using DotNetEnv;
 using Microsoft.EntityFrameworkCore;
-using OrderService.Api.Workers;
 using OrderService.Application.Interfaces;
 using OrderService.Application.Services;
 using OrderService.Infrastructure.Data;
@@ -42,7 +40,6 @@ builder.Services.AddSingleton<OrderRabbitMqTopology>();
 
 // Background Services
 builder.Services.AddHostedService<OutboxBackgroundService>();
-builder.Services.AddHostedService<OrderEventWorker>();
 
 builder.Services.AddDbContext<OrderDbContext>(options =>
 {

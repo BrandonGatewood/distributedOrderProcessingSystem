@@ -29,6 +29,7 @@ public class InventoryTransactionScope(
         finally
         {
             await _transaction.DisposeAsync();
+            GC.SuppressFinalize(this);
         }
     }
 }
