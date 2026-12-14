@@ -36,7 +36,7 @@ public class InventoryRepository(InventoryDbContext context) : IInventoryReposit
             .FromSqlInterpolated($"""
                 SELECT *
                 FROM "InventoryItems"
-                WHERE "ProductId" ANY({productIds})
+                WHERE "ProductId" = ANY({productIds})
                 ORDER BY "ProductId"
                 FOR UPDATE
                 """)

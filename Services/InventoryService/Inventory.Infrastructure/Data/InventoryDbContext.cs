@@ -15,7 +15,13 @@ public class InventoryDbContext(DbContextOptions<InventoryDbContext> options) : 
         modelBuilder.Entity<InventoryItem>(entity =>
         {
             entity.HasKey(i => i.Id);
+
             entity.HasIndex(i => i.ProductId).IsUnique();
+
+            entity.ToTable(table =>
+                table.HasCheckConstraint(
+                "CK_InventoryItems_Quantity_NonNegative",
+                "\"Quantity\" >= 0"));
         });
 
         modelBuilder.Entity<InboxMessage>(entity =>
@@ -38,9 +44,10 @@ public class InventoryDbContext(DbContextOptions<InventoryDbContext> options) : 
                 .HasMaxLength(2000);
 
             // Index for retrieving pending messages in creation order.
-            entity.HasIndex(m => m.ReceivedAt)
-                .HasDatabaseName("IX_OutboxMessages_Pending_ReceivedAt")
-                .HasFilter("\"ProcessedAt\" IS NULL AND \"DeadLetteredAt\" IS NULL");
+            entity.HasIndex(m => new { m.ReceivedAt, m.Id })
+                .HasDatabaseName("IX_InboxMessages_Pending_ReceivedAt")
+                .HasFilter(
+                    "\"ProcessedAt\" IS NULL AND \"DeadLetteredAt\" IS NULL"); 
 
             // Index for finding messages eligible for retry.
             entity.HasIndex(m => m.NextAttemptAt)
