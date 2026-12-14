@@ -25,7 +25,7 @@ public class OutboxBackgroundService(
         {
             try
             {
-                using var scope = _scopeFactory.CreateScope();
+                using var scope = _scopeFactory.CreateAsyncScope();
 
                 var outboxService =
                     scope.ServiceProvider.GetRequiredService<IOutboxService>();
