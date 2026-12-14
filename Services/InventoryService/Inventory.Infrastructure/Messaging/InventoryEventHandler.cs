@@ -29,6 +29,12 @@ public class InventoryEventHandler(
                     orderCreatedEvent, 
                     cancellationToken);
 
+            /*
+                Future enhancement:
+                Save the resulting inventory event to the outbox here,
+                using the same scoped DbContext and transaction.
+            */
+
                 break;
             }
 
