@@ -19,7 +19,7 @@ public class InboxBackgroundService(
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
-        _logger.LogInformation("Inbox background Service started.");
+        _logger.LogInformation("Inbox background service started.");
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -42,7 +42,7 @@ public class InboxBackgroundService(
             {
                 _logger.LogError(
                     ex,
-                    "An error occurred while processing Inbox messages.");
+                    "An error occurred while processing inbox messages.");
             }
 
             try
