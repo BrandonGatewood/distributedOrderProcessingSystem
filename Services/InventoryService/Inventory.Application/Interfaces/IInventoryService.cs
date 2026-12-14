@@ -5,5 +5,7 @@ namespace Inventory.Application.Interfaces;
 
 public interface IInventoryService
 {
-    Task<InventoryProcessingResult> ProcessInventoryAsync(OrderCreatedEvent order, CancellationToken cancellationToken);
-}
+    Task<InventoryProcessingResult> ProcessInventoryAsync(
+        OrderCreatedEvent order,
+        CancellationToken cancellationToken);
+} 

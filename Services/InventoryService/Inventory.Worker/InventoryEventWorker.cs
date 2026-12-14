@@ -1,14 +1,16 @@
 using System.Text.Json;
 using Inventory.Application.Interfaces;
-using Inventory.Domain.Entities;
-using Inventory.Domain.Enums;
 using Shared.Contracts.Events;
 using Shared.Messaging.Constants;
 using Shared.Messaging.Interfaces;
 
 namespace Inventory.Worker;
 
-public class InventoryEventWorker(ILogger<InventoryEventWorker> logger, IEventConsumer eventConsumer, IServiceScopeFactory serviceScopeFactory) : BackgroundService
+public class InventoryEventWorker(
+    ILogger<InventoryEventWorker> logger,
+    IEventConsumer eventConsumer,
+    IServiceScopeFactory serviceScopeFactory)
+    : BackgroundService
 {
     private readonly ILogger<InventoryEventWorker> _logger = logger;
     private readonly IEventConsumer _eventConsumer = eventConsumer;
@@ -26,7 +28,7 @@ public class InventoryEventWorker(ILogger<InventoryEventWorker> logger, IEventCo
                     _serviceScopeFactory.CreateAsyncScope();
 
                 var inboxService =
-                    scope.ServiceProvider.GetRequiredService<IInboxService>();
+                    scope.ServiceProvider.GetRequiredService<IInventoryInboxService>();
 
                 var orderCreatedEvent =
                     JsonSerializer.Deserialize<OrderCreatedEvent>(payload) 

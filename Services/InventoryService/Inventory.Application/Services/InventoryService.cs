@@ -1,9 +1,7 @@
 using Inventory.Application.Interfaces;
 using Inventory.Application.Models;
 using Inventory.Domain.Entities;
-using Inventory.Domain.Enums;
 using Shared.Contracts.Events;
-using Shared.Messaging.Interfaces;
 
 namespace Inventory.Application.Services;
 

@@ -1,8 +1,6 @@
-using Shared.Contracts.Events;
-
 namespace Inventory.Application.Interfaces;
 
-public interface IInboxService
+public interface IInventoryInboxService
 {
     Task SaveMessageAsync(
         Guid messageId,
