@@ -11,6 +11,7 @@ using Shared.Messaging.BackgroundServices;
 using Shared.Messaging.Configuration;
 using Shared.Messaging.Interfaces;
 using Shared.Messaging.RabbitMq;
+using Shared.Messaging.Services;
 
 // Environment and host configuration
 Env.Load("../../../.env");
@@ -31,6 +32,9 @@ builder.Services.AddDbContext<InventoryDbContext>(options =>
 // Application services
 builder.Services.AddScoped<IInventoryService, InventoryService>();
 builder.Services.AddScoped<IInventoryInboxService, InventoryInboxService>();
+
+// Shared Messaging Services
+builder.Services.AddScoped<IInboxService, InboxService>();
 
 // Infrastructure services
 builder.Services.AddScoped<IInventoryRepository, InventoryRepository>();
