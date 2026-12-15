@@ -26,7 +26,7 @@ public class InboxRepository(InventoryDbContext context): IInboxRepository
                 FOR UPDATE SKIP LOCKED
                 """)
             .AsNoTracking()
-            .FirstOrDefaultAsync(cancellationToken);
+            .SingleOrDefaultAsync(cancellationToken);
     }
 
     public async Task<bool> MarkAsProcessedAsync(
