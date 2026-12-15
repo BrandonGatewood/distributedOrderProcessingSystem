@@ -4,6 +4,7 @@ using OrderService.Application.Interfaces;
 using OrderService.Application.Services;
 using OrderService.Infrastructure.Data;
 using OrderService.Infrastructure.Messaging;
+using OrderService.Infrastructure.Persistence;
 using OrderService.Infrastructure.Repositories;
 using Shared.Messaging.BackgroundServices;
 using Shared.Messaging.Configuration;
@@ -26,10 +27,11 @@ builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IOrderApplicationService, OrderApplicationService>();
-builder.Services.AddScoped<IMessageRepository, OutboxRepository>();
+builder.Services.AddScoped<IOutboxRepository, OutboxRepository>();
 builder.Services.AddScoped<IOutboxService, OutboxService>();
 
 // Messaging
+builder.Services.AddScoped<IUnitOfWork, OrderUnitOfWork>();
 builder.Services.AddScoped<IEventDispatcher, OrderEventDispatcher>();
 builder.Services.AddScoped<IEventPublisher, EventPublisher>();
 builder.Services.AddScoped<IEventConsumer, EventConsumer>();
@@ -43,10 +45,7 @@ builder.Services.AddHostedService<OutboxBackgroundService>();
 
 builder.Services.AddDbContext<OrderDbContext>(options =>
 {
-    options.UseNpgsql(connectionString, npgsqlOptions =>
-    {
-        npgsqlOptions.EnableRetryOnFailure(3);
-    });
+    options.UseNpgsql(connectionString);
 });
 
 builder.Services

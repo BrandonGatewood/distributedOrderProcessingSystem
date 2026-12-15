@@ -16,7 +16,7 @@ public class OutboxRepository(OrderDbContext context): IOutboxRepository
         return await _context.OutboxMessages
             .FromSqlInterpolated($"""
                 SELECT *
-                FROM "InboxMessages"
+                FROM "OutboxMessages"
                 WHERE "PublishedAt" IS NULL
                 AND "DeadLetteredAt" IS NULL
                 AND ("NextAttemptAt" IS NULL
@@ -26,7 +26,7 @@ public class OutboxRepository(OrderDbContext context): IOutboxRepository
                 FOR UPDATE SKIP LOCKED
                 """)
             .AsNoTracking()
-            .FirstOrDefaultAsync(cancellationToken);
+            .SingleOrDefaultAsync(cancellationToken);
     }
 
     public async Task<bool> MarkAsPublishedAsync(
